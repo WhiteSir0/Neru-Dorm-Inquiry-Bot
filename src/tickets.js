@@ -1,7 +1,5 @@
 import {
   ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   ChannelType,
   EmbedBuilder,
   MessageFlags,
@@ -23,9 +21,9 @@ export async function showInquiryModal(interaction) {
   await interaction.showModal(modal);
 }
 
-function channelName(label, user) {
-  const name = (user.globalName ?? user.username ?? user.id).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-  return `${label}-${name || user.id.slice(-6)}`.slice(0, 90);
+function channelName(prefix, displayName, userId) {
+  const name = displayName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+  return `${prefix}-${name || userId.slice(-6)}`.slice(0, 90);
 }
 
 export async function createTicket(store, interaction) {
@@ -45,7 +43,7 @@ export async function createTicket(store, interaction) {
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const channel = await interaction.guild.channels.create({
-    name: channelName(category.label, interaction.user),
+    name: channelName(category.channelPrefix, interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username ?? interaction.user.id, interaction.user.id),
     type: ChannelType.GuildText,
     parent: parentId,
     topic: marker,
@@ -61,33 +59,55 @@ export async function createTicket(store, interaction) {
       { name: '제목', value: interaction.fields.getTextInputValue('subject') },
       { name: '내용', value: interaction.fields.getTextInputValue('body') },
     );
-  const close = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ticket:close:${interaction.user.id}`).setLabel('문의 종료').setStyle(ButtonStyle.Danger));
-  await channel.send({ content: `<@${interaction.user.id}>`, embeds: [embed], components: [close], allowedMentions: { users: [interaction.user.id] } });
+  await channel.send({ content: `<@${interaction.user.id}>`, embeds: [embed], allowedMentions: { users: [interaction.user.id] } });
   await interaction.editReply(`문의 채널을 만들었습니다: ${channel}`);
   return channel;
 }
 
-function canClose(interaction, ownerId) {
-  return interaction.user.id === ownerId
-    || interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
-    || interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels);
-}
-
-export async function requestClose(interaction) {
-  const ownerId = interaction.customId.split(':')[2];
-  if (!canClose(interaction, ownerId)) {
-    await interaction.reply({ content: '문의자 또는 관리자만 종료할 수 있습니다.', flags: MessageFlags.Ephemeral });
+export async function closeTicket(store, interaction) {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    await interaction.reply({ content: '관리자 권한이 필요합니다.', flags: MessageFlags.Ephemeral });
     return;
   }
-  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ticket:confirm-close:${ownerId}`).setLabel('종료하기').setStyle(ButtonStyle.Danger));
-  await interaction.reply({ content: '이 문의 채널을 종료할까요?', components: [row], flags: MessageFlags.Ephemeral });
-}
-
-export async function confirmClose(interaction) {
-  const ownerId = interaction.customId.split(':')[3];
-  if (!canClose(interaction, ownerId)) {
-    await interaction.reply({ content: '문의자 또는 관리자만 종료할 수 있습니다.', flags: MessageFlags.Ephemeral });
+  const match = interaction.channel?.topic?.match(/^neru-ticket:(\d+|[^:]+):([^:]+)$/);
+  if (!match) {
+    await interaction.reply({ content: '문의 채널에서만 사용할 수 있습니다.', flags: MessageFlags.Ephemeral });
     return;
   }
-  await interaction.channel.delete(`문의 종료: ${interaction.user.id}`);
+  const settings = await store.get(interaction.guildId);
+  if (!settings?.completedCategoryId) {
+    await interaction.reply({ content: '완료 카테고리가 설정되지 않았습니다.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const [, ownerId, key] = match;
+  const reason = interaction.options.getString('사유', true);
+  const category = categories[key];
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const embed = new EmbedBuilder().setColor(0x57c785).setTitle('문의 처리가 완료됐습니다.')
+    .addFields(
+      { name: '문의', value: category?.label ?? '기타', inline: true },
+      { name: '사유', value: reason },
+      { name: '처리', value: interaction.member?.displayName ?? interaction.user.username, inline: true },
+    );
+  await interaction.channel.permissionOverwrites.edit(ownerId, {
+    ViewChannel: true,
+    SendMessages: false,
+    ReadMessageHistory: true,
+  }, { reason: `문의 완료 처리 중: ${interaction.user.id}` });
+  await interaction.channel.setParent(settings.completedCategoryId, { lockPermissions: false, reason: `문의 완료: ${interaction.user.id}` });
+
+  let dmSent = true;
+  try {
+    const owner = await interaction.guild.members.fetch(ownerId);
+    await owner.send({ embeds: [embed] });
+  } catch {
+    dmSent = false;
+  }
+  if (dmSent) {
+    await interaction.channel.permissionOverwrites.edit(ownerId, { ViewChannel: false }, { reason: `문의 완료: ${interaction.user.id}` });
+  }
+  await interaction.channel.setTopic(`neru-completed:${ownerId}:${key}`);
+  await interaction.editReply({
+    content: dmSent ? '문의를 완료 처리했습니다.' : '문의를 완료 처리했습니다. 신청자에게 DM은 보내지 못했습니다.',
+  });
 }

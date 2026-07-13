@@ -1,10 +1,10 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
-import { commandData, configureInquiry, showHelp } from './commands.js';
+import { commandData, configureInquiry, refreshInquiryGuide, showHelp } from './commands.js';
 import { loadConfig } from './config.js';
 import { startPresence } from './presence.js';
 import { GuildStore } from './store.js';
-import { confirmClose, createTicket, requestClose, showInquiryModal } from './tickets.js';
+import { closeTicket, createTicket, showInquiryModal } from './tickets.js';
 
 const config = loadConfig();
 const store = new GuildStore(config.databasePath);
@@ -16,8 +16,9 @@ client.once(Events.ClientReady, async (readyClient) => {
   for (const guildId of config.guildIds) {
     try {
       await rest.put(Routes.applicationGuildCommands(config.clientId, guildId), { body });
+      await refreshInquiryGuide(store, readyClient, guildId);
     } catch (error) {
-      console.warn('길드 명령어 등록 건너뜀', { guildId, code: error?.code ?? 'unknown' });
+      console.warn('길드 설정 갱신 건너뜀', { guildId, code: error?.code ?? 'unknown' });
     }
   }
   startPresence(readyClient);
@@ -36,11 +37,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     if (interaction.isChatInputCommand() && interaction.commandName === '문의설정') await configureInquiry(store, interaction);
-    else if (interaction.isChatInputCommand() && interaction.commandName === '도움말') await showHelp(interaction);
+    else if (interaction.isChatInputCommand() && interaction.commandName === '티켓-닫기') await closeTicket(store, interaction);
+    else if (interaction.isChatInputCommand() && interaction.commandName === '도움말') await showHelp(store, interaction);
     else if (interaction.isButton() && interaction.customId.startsWith('ticket:new:')) await showInquiryModal(interaction);
     else if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket:create:')) await createTicket(store, interaction);
-    else if (interaction.isButton() && interaction.customId.startsWith('ticket:confirm-close:')) await confirmClose(interaction);
-    else if (interaction.isButton() && interaction.customId.startsWith('ticket:close:')) await requestClose(interaction);
   } catch (error) {
     console.error('[interaction]', error);
     const payload = { content: '처리 중 오류가 발생했습니다.', flags: MessageFlags.Ephemeral };
