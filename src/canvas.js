@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, Image } from 'canvas';
 
 const categories = [
-  ['시설', '고장 · 시설 이용'],
-  ['학습', '학습실 · 학습 영상'],
-  ['생활', '기숙사 생활'],
+  ['시설', '고장 · 이용'],
+  ['학습', '학습실 · 영상'],
+  ['생활', '생활 문의'],
   ['기타', '그 외 문의'],
 ];
 
@@ -64,15 +64,15 @@ export function renderGuideCanvas() {
     context.fillStyle = '#1c1b19';
     context.font = '900 37px "Noto Sans CJK KR", sans-serif';
     context.fillText(title, x + 22, 425);
-    context.font = '500 20px "Noto Sans CJK KR", sans-serif';
+    context.font = '600 25px "Noto Sans CJK KR", sans-serif';
     context.fillText(detail, x + 22, 471);
     context.fillRect(x + 22, 494, 48, 5);
   });
 
   context.fillStyle = '#1c1b19';
   context.fillRect(72, 575, 1057, 3);
-  context.font = '600 22px "Noto Sans CJK KR", sans-serif';
-  context.fillText('문의 내용은 비공개 채널에서 확인해요.', 72, 622);
+  context.font = '600 25px "Noto Sans CJK KR", sans-serif';
+  context.fillText('문의는 비공개 채널에서 확인해요.', 72, 622);
   context.fillStyle = '#f6d640';
   context.fillRect(1028, 590, 101, 52);
   context.fillStyle = '#1c1b19';
