@@ -7,7 +7,7 @@ import { Collection, PermissionFlagsBits } from 'discord.js';
 import { renderGuideCanvas } from '../src/canvas.js';
 import { commandData, guideComponents, refreshInquiryGuide, showHelp } from '../src/commands.js';
 import { GuildStore } from '../src/store.js';
-import { closeTicket, createTicket } from '../src/tickets.js';
+import { closeTicket, createTicket, showCloseModal } from '../src/tickets.js';
 
 test('문의 안내는 네 종류 버튼과 PNG Canvas를 만든다', () => {
   const buttons = guideComponents()[0].components.map(({ data }) => ({ label: data.label, emoji: data.emoji.name }));
@@ -108,7 +108,20 @@ test('문의 버튼은 신청자만 허용된 카테고리 채널을 만든다',
   assert.equal(created[0].topic, 'neru-ticket:user-a:facility');
   assert.deepEqual(created[0].permissionOverwrites.map(({ id }) => id), ['everyone-a', 'user-a', 'bot-a']);
   assert.equal(sent[0].embeds[0].data.fields.find(({ name }) => name === '제목').value, '세탁기 문의');
+  assert.equal(sent[0].components[0].components[0].data.custom_id, 'ticket:close');
   assert.equal(replies[0], '문의 채널을 만들었습니다: <#ticket-a>');
+});
+
+test('문의 종료 버튼은 관리자에게 사유 입력창을 연다', async () => {
+  const modals = [];
+  await showCloseModal({
+    channel: { topic: 'neru-ticket:user-a:facility' },
+    memberPermissions: { has: () => true },
+    showModal: async (modal) => modals.push(modal.toJSON()),
+  });
+
+  assert.equal(modals[0].custom_id, 'ticket:close:submit');
+  assert.equal(modals[0].components[0].components[0].custom_id, 'reason');
 });
 
 test('관리자가 티켓을 닫으면 완료 카테고리로 옮기고 신청자 권한을 제거한다', async () => {

@@ -4,7 +4,7 @@ import { commandData, configureInquiry, refreshInquiryGuide, showHelp } from './
 import { loadConfig } from './config.js';
 import { startPresence } from './presence.js';
 import { GuildStore } from './store.js';
-import { closeTicket, createTicket, showInquiryModal } from './tickets.js';
+import { closeTicket, createTicket, showCloseModal, showInquiryModal } from './tickets.js';
 
 const config = loadConfig();
 const store = new GuildStore(config.databasePath);
@@ -40,7 +40,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     else if (interaction.isChatInputCommand() && interaction.commandName === '티켓-닫기') await closeTicket(store, interaction);
     else if (interaction.isChatInputCommand() && interaction.commandName === '도움말') await showHelp(store, interaction);
     else if (interaction.isButton() && interaction.customId.startsWith('ticket:new:')) await showInquiryModal(interaction);
+    else if (interaction.isButton() && interaction.customId.startsWith('ticket:close')) await showCloseModal(interaction);
     else if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket:create:')) await createTicket(store, interaction);
+    else if (interaction.isModalSubmit() && interaction.customId === 'ticket:close:submit') await closeTicket(store, interaction);
   } catch (error) {
     console.error('[interaction]', error);
     const payload = { content: '처리 중 오류가 발생했습니다.', flags: MessageFlags.Ephemeral };

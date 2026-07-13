@@ -1,5 +1,7 @@
 import {
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   EmbedBuilder,
   MessageFlags,
@@ -18,6 +20,22 @@ export async function showInquiryModal(interaction) {
   const subject = new TextInputBuilder().setCustomId('subject').setLabel('제목').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
   const body = new TextInputBuilder().setCustomId('body').setLabel('문의 내용').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1500);
   modal.addComponents(new ActionRowBuilder().addComponents(subject), new ActionRowBuilder().addComponents(body));
+  await interaction.showModal(modal);
+}
+
+export async function showCloseModal(interaction) {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    await interaction.reply({ content: '관리자 권한이 필요합니다.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  if (!interaction.channel?.topic?.startsWith('neru-ticket:')) {
+    await interaction.reply({ content: '문의 채널에서만 사용할 수 있습니다.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const modal = new ModalBuilder().setCustomId('ticket:close:submit').setTitle('문의 종료');
+  const reason = new TextInputBuilder().setCustomId('reason').setLabel('처리 사유')
+    .setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000);
+  modal.addComponents(new ActionRowBuilder().addComponents(reason));
   await interaction.showModal(modal);
 }
 
@@ -59,7 +77,13 @@ export async function createTicket(store, interaction) {
       { name: '제목', value: interaction.fields.getTextInputValue('subject') },
       { name: '내용', value: interaction.fields.getTextInputValue('body') },
     );
-  await channel.send({ content: `<@${interaction.user.id}>`, embeds: [embed], allowedMentions: { users: [interaction.user.id] } });
+  const closeButton = new ButtonBuilder().setCustomId('ticket:close').setLabel('문의 종료').setStyle(ButtonStyle.Danger);
+  await channel.send({
+    content: `<@${interaction.user.id}>`,
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(closeButton)],
+    allowedMentions: { users: [interaction.user.id] },
+  });
   await interaction.editReply(`문의 채널을 만들었습니다: ${channel}`);
   return channel;
 }
@@ -80,7 +104,9 @@ export async function closeTicket(store, interaction) {
     return;
   }
   const [, ownerId, key] = match;
-  const reason = interaction.options.getString('사유', true);
+  const reason = interaction.isModalSubmit?.()
+    ? interaction.fields.getTextInputValue('reason')
+    : interaction.options.getString('사유', true);
   const category = categories[key];
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const embed = new EmbedBuilder().setColor(0x57c785).setTitle('문의 처리가 완료됐습니다.')
