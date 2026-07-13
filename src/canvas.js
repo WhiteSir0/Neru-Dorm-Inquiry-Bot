@@ -1,4 +1,6 @@
-import { createCanvas } from 'canvas';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createCanvas, Image } from 'canvas';
 
 const categories = [
   ['시설', '고장 · 시설 이용'],
@@ -6,6 +8,9 @@ const categories = [
   ['생활', '기숙사 생활'],
   ['기타', '그 외 문의'],
 ];
+
+const neru = new Image();
+neru.src = readFileSync(fileURLToPath(new URL('../assets/neru.png', import.meta.url)));
 
 export function renderGuideCanvas() {
   const canvas = createCanvas(1200, 675);
@@ -28,25 +33,40 @@ export function renderGuideCanvas() {
   context.fillText('NERU / DORM INQUIRY', 82, 91);
 
   context.fillStyle = '#1c1b19';
-  context.font = '800 62px "Noto Sans CJK KR", sans-serif';
-  context.fillText('문의 남겨주세요.', 72, 205);
-  context.font = '400 27px "Noto Sans CJK KR", sans-serif';
+  context.font = '800 60px "Noto Sans CJK KR", sans-serif';
+  context.fillText('문의 남겨주세요.', 72, 207);
+  context.font = '500 27px "Noto Sans CJK KR", sans-serif';
   context.fillStyle = '#625e50';
   context.fillText('아래에서 종류를 골라주세요.', 75, 252);
+  context.fillStyle = '#1c1b19';
+  context.font = '800 22px "Noto Sans CJK KR", sans-serif';
+  context.fillText('시설 · 학습 · 생활 · 기타', 75, 326);
+
+  context.fillStyle = '#f6d640';
+  context.fillRect(834, 142, 292, 205);
+  context.strokeStyle = '#1c1b19';
+  context.lineWidth = 4;
+  context.strokeRect(834, 142, 292, 205);
+  context.save();
+  context.beginPath();
+  context.rect(891, 156, 177, 177);
+  context.clip();
+  context.drawImage(neru, 891, 156, 177, 177);
+  context.restore();
 
   categories.forEach(([title, detail], index) => {
     const x = 72 + index * 267;
     context.fillStyle = index % 2 ? '#fff7c6' : '#f6d640';
-    context.fillRect(x, 310, 235, 210);
+    context.fillRect(x, 365, 235, 155);
     context.strokeStyle = '#1c1b19';
     context.lineWidth = 4;
-    context.strokeRect(x, 310, 235, 210);
+    context.strokeRect(x, 365, 235, 155);
     context.fillStyle = '#1c1b19';
-    context.font = '900 42px "Noto Sans CJK KR", sans-serif';
-    context.fillText(title, x + 24, 382);
-    context.font = '500 22px "Noto Sans CJK KR", sans-serif';
-    context.fillText(detail, x + 24, 440);
-    context.fillRect(x + 24, 474, 52, 5);
+    context.font = '900 37px "Noto Sans CJK KR", sans-serif';
+    context.fillText(title, x + 22, 425);
+    context.font = '500 20px "Noto Sans CJK KR", sans-serif';
+    context.fillText(detail, x + 22, 471);
+    context.fillRect(x + 22, 494, 48, 5);
   });
 
   context.fillStyle = '#1c1b19';
