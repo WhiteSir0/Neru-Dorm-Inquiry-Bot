@@ -1,0 +1,21 @@
+{
+  "name": "neru-dorm-inquiry-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "canvas": "^3.1.2",
+    "discord.js": "^14.26.5",
+    "dotenv": "^16.4.5"
+  },
+  "overrides": {
+    "undici": "6.27.0"
+  }
+}
