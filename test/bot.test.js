@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Collection, PermissionFlagsBits } from 'discord.js';
 import { renderGuideCanvas } from '../src/canvas.js';
-import { commandData, guideComponents, refreshInquiryGuide, showHelp } from '../src/commands.js';
+import { commandData, configureInquiry, guideComponents, refreshInquiryGuide, showHelp } from '../src/commands.js';
 import { GuildStore } from '../src/store.js';
 import { closeTicket, createTicket, showCloseModal } from '../src/tickets.js';
 
@@ -29,6 +29,22 @@ test('문의설정은 안내 채널과 문의 및 완료 카테고리를 받는�
   assert.equal(command.default_member_permissions, String(PermissionFlagsBits.Administrator));
   assert.deepEqual(command.options.map(({ name }) => name), ['안내채널', '시설카테고리', '생활카테고리', '학습카테고리', '기타카테고리', '완료카테고리']);
   assert.ok(command.options.every(({ required }) => required));
+});
+
+test('문의설정은 선택한 안내 채널에서만 실행한다', async () => {
+  const replies = [];
+  const guideChannel = { id: 'guide-a', toString: () => '<#guide-a>' };
+  const store = { get: async () => assert.fail('settings should not be read') };
+  const interaction = {
+    guildId: 'guild-a', channelId: 'other-channel',
+    memberPermissions: { has: () => true },
+    options: { getChannel: () => guideChannel },
+    reply: async (payload) => replies.push(payload),
+  };
+
+  await configureInquiry(store, interaction);
+
+  assert.match(replies[0].content, /<#guide-a>/);
 });
 
 test('티켓 닫기 명령어는 관리자만 사용할 수 있고 사유를 받는다', () => {

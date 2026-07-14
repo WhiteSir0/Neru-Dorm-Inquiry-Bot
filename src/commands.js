@@ -32,8 +32,12 @@ export async function configureInquiry(store, interaction) {
     await interaction.reply({ content: '관리자 권한이 필요합니다.', flags: MessageFlags.Ephemeral });
     return;
   }
-  const previous = await store.get(interaction.guildId);
   const guideChannel = interaction.options.getChannel('안내채널');
+  if (interaction.channelId !== guideChannel.id) {
+    await interaction.reply({ content: `이 명령어는 ${guideChannel}에서 실행해주세요.`, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const previous = await store.get(interaction.guildId);
   const settings = {
     guideChannelId: guideChannel.id,
     guideMessageId: previous?.guideMessageId ?? null,
