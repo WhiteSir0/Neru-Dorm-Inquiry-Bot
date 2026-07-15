@@ -49,6 +49,7 @@ export async function createTicket(store, interaction) {
   const category = categories[key];
   const settings = await store.get(interaction.guildId);
   const parentId = settings?.categories?.[key];
+  const roleId = settings?.roles?.[key] ?? null;
   if (!category || !parentId) {
     await interaction.reply({ content: '문의 채널 설정을 찾지 못했습니다.', flags: MessageFlags.Ephemeral });
     return null;
@@ -68,7 +69,8 @@ export async function createTicket(store, interaction) {
     permissionOverwrites: [
       { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
-      { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] },
+      ...(roleId ? [{ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }] : []),
+      { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MentionEveryone] },
     ],
   });
   const embed = new EmbedBuilder().setColor(0xf6d640).setTitle(`${category.label} 문의`)
@@ -78,11 +80,12 @@ export async function createTicket(store, interaction) {
       { name: '내용', value: interaction.fields.getTextInputValue('body') },
     );
   const closeButton = new ButtonBuilder().setCustomId('ticket:close').setLabel('문의 종료').setStyle(ButtonStyle.Danger);
+  const mentions = [`<@${interaction.user.id}>`, ...(roleId ? [`<@&${roleId}>`] : [])];
   await channel.send({
-    content: `<@${interaction.user.id}>`,
+    content: mentions.join(' '),
     embeds: [embed],
     components: [new ActionRowBuilder().addComponents(closeButton)],
-    allowedMentions: { users: [interaction.user.id] },
+    allowedMentions: { users: [interaction.user.id], roles: roleId ? [roleId] : [] },
   });
   await interaction.editReply(`문의 채널을 만들었습니다: ${channel}`);
   return channel;

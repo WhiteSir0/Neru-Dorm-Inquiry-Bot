@@ -4,25 +4,42 @@ import { commandData, configureInquiry, refreshInquiryGuide, showHelp } from './
 import { loadConfig } from './config.js';
 import { startPresence } from './presence.js';
 import { GuildStore } from './store.js';
+import { registerGuildCreateSync } from './sync.js';
 import { closeTicket, createTicket, showCloseModal, showInquiryModal } from './tickets.js';
 
 const config = loadConfig();
 const store = new GuildStore(config.databasePath);
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const rest = new REST().setToken(config.token);
+const commandBody = commandData().map((command) => command.toJSON());
+
+async function syncGuild(guildId) {
+  const commands = await rest.put(Routes.applicationGuildCommands(config.clientId, guildId), { body: commandBody });
+  await refreshInquiryGuide(store, client, guildId);
+  console.log('길드 명령어 동기화 완료', { guildId, commandCount: commands.length });
+}
 
 client.once(Events.ClientReady, async (readyClient) => {
-  const rest = new REST().setToken(config.token);
-  const body = commandData().map((command) => command.toJSON());
   for (const guildId of config.guildIds) {
     try {
-      await rest.put(Routes.applicationGuildCommands(config.clientId, guildId), { body });
-      await refreshInquiryGuide(store, readyClient, guildId);
+      await syncGuild(guildId);
     } catch (error) {
       console.warn('길드 설정 갱신 건너뜀', { guildId, code: error?.code ?? 'unknown' });
     }
   }
   startPresence(readyClient);
   console.log(`Logged in as ${readyClient.user.tag}`);
+});
+
+registerGuildCreateSync(client, {
+  guildIds: config.guildIds,
+  syncGuild: async (guildId) => {
+    try {
+      await syncGuild(guildId);
+    } catch (error) {
+      console.error('신규 길드 명령어 동기화 실패', { guildId, code: error?.code ?? 'unknown' });
+    }
+  },
 });
 
 client.on(Events.GuildDelete, async (guild) => {

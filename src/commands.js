@@ -2,9 +2,9 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags
 import { renderGuideCanvas } from './canvas.js';
 
 export const categories = {
-  facility: { label: '시설관리부', channelPrefix: '시설', emoji: '🛠️', option: '시설카테고리', style: ButtonStyle.Primary },
-  life: { label: '생활지도부', channelPrefix: '생활', emoji: '⏰', option: '생활카테고리', style: ButtonStyle.Primary },
-  study: { label: '학습관리부', channelPrefix: '학습', emoji: '💻', option: '학습카테고리', style: ButtonStyle.Primary },
+  facility: { label: '시설관리부', channelPrefix: '시설', emoji: '🛠️', option: '시설카테고리', roleOption: '시설역할', style: ButtonStyle.Primary },
+  life: { label: '생활지도부', channelPrefix: '생활', emoji: '⏰', option: '생활카테고리', roleOption: '생활역할', style: ButtonStyle.Primary },
+  study: { label: '학습관리부', channelPrefix: '학습', emoji: '💻', option: '학습카테고리', roleOption: '학습역할', style: ButtonStyle.Primary },
   other: { label: '기타', channelPrefix: '기타', emoji: '🎸', option: '기타카테고리', style: ButtonStyle.Primary },
 };
 
@@ -21,6 +21,9 @@ export function commandData() {
     setting.addChannelOption((option) => option.setName(category.option).setDescription(`${category.label} 문의 카테고리`).setRequired(true).addChannelTypes(ChannelType.GuildCategory));
   }
   setting.addChannelOption((option) => option.setName('완료카테고리').setDescription('처리한 문의를 보관할 카테고리').setRequired(true).addChannelTypes(ChannelType.GuildCategory));
+  for (const category of Object.values(categories).filter(({ roleOption }) => roleOption)) {
+    setting.addRoleOption((option) => option.setName(category.roleOption).setDescription(`${category.label} 담당 역할`).setRequired(false));
+  }
   const close = new SlashCommandBuilder().setName('티켓-닫기').setDescription('현재 문의를 완료 처리합니다.')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addStringOption((option) => option.setName('사유').setDescription('처리 결과 또는 사유').setRequired(true).setMaxLength(500));
@@ -42,6 +45,9 @@ export async function configureInquiry(store, interaction) {
     guideChannelId: guideChannel.id,
     guideMessageId: previous?.guideMessageId ?? null,
     categories: Object.fromEntries(Object.entries(categories).map(([key, category]) => [key, interaction.options.getChannel(category.option).id])),
+    roles: Object.fromEntries(Object.entries(categories)
+      .filter(([, category]) => category.roleOption)
+      .map(([key, category]) => [key, interaction.options.getRole(category.roleOption)?.id ?? null])),
     completedCategoryId: interaction.options.getChannel('완료카테고리').id,
   };
   const payload = { files: [{ attachment: renderGuideCanvas(), name: 'neru-inquiry.png' }], components: guideComponents() };
